@@ -1,0 +1,26 @@
+id = "slopie"
+name = "Slopie"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "A cute assistant that tells you when an agent session finishes or needs you"
+platforms = ["linux", "macos"]
+
+[[events]]
+on = "pane.agent_status_changed"
+command = ["python3", "slopie.py", "event"]
+
+[[actions]]
+id = "toggle"
+title = "Show or hide Slopie in this tab"
+command = ["python3", "slopie.py", "toggle"]
+
+[[actions]]
+id = "jump"
+title = "Jump to the latest session that needs you"
+command = ["python3", "slopie.py", "jump"]
+
+[[panes]]
+id = "slopie"
+title = "Slopie"
+placement = "split"
+command = ["python3", "slopie.py", "pane"]
