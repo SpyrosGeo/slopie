@@ -32,9 +32,13 @@ BODY = """
 ..dmmmmmmmmmmd..
 ..dmmeeeeeemmd..
 ..dddddddddddd..
-....o.dccd.o....
-...oo.dmmd.oo...
-.....dd..dd.....
+......dccd......
+......dmmd......
+""".split()
+KEYBOARD = """
+dhdhdhdhdhdhdhdd
+ddhdhdhdhdhdhdhd
+dddddddddddddddd
 """.split()
 
 
@@ -49,16 +53,17 @@ LIDS = pixels("m", *[(r, c) for r in range(6, 10) for c in range(4, 8)],
 EYES_SHUT = LIDS + pixels("e", (8, 4), (8, 5), (8, 6), (8, 7), (8, 10), (8, 11))
 EYES_HAPPY = LIDS + pixels("e", (8, 4), (7, 5), (7, 6), (8, 7), (8, 9), (7, 10), (7, 11), (8, 12))
 EYES_TINY = pixels("e", (7, 5), (8, 10))
-# Pupils roll around while working, each eye its own way.
-EYES_ROLL = [
-    pixels("e", *[(r + dr, c + dc) for dr in (0, 1) for dc in (0, 1)], small)
-    for (r, c), small in (((6, 4), (8, 11)), ((6, 6), (8, 10)), ((8, 6), (7, 10)), ((8, 4), (7, 11)))
-]
+# Pupils follow the typing, left then right.
+EYES_DOWN = [pixels("e", (8, 4 + i), (8, 5 + i), (9, 4 + i), (9, 5 + i), (8, 10 + i // 2))
+             for i in (0, 2)]
 GRIN = pixels("w", *[(11, c) for c in range(5, 11)]) + pixels("e", *[(10, c) for c in (4, 11)])
-CHATTER = [pixels("c", *[(11, c) for c in range(5 + i, 11, 2)]) for i in (0, 1)]
 ZIGZAG = pixels("m", (11, 6), (11, 8), (11, 10)) + pixels("e", (10, 6), (10, 8), (10, 10))
-ARMS_UP = (pixels(".", (13, 4), (14, 3), (14, 4), (13, 11), (14, 11), (14, 12))
-           + pixels("o", (13, 3), (12, 1), (13, 2), (13, 12), (13, 13), (12, 14)))
+ARMS_UP = pixels("o", (13, 3), (13, 2), (12, 1), (13, 12), (13, 13), (12, 14))
+
+# Drawn over the whole picture, where the keyboard stays put while the robot bobs.
+HANDS_REST = pixels("o", (14, 3), (14, 4), (14, 11), (14, 12))
+# Each step: left hand column, right hand column, column of the hand pressing a key.
+TYPING = [(3, 11, 3), (4, 11, 11), (2, 12, 2), (2, 10, 10), (4, 12, 4), (3, 13, 13)]
 
 
 def call(method, **params):
@@ -150,21 +155,34 @@ def toggle():
              amount=(width - PANE_COLS) / (2 * width))
 
 
+def typing(tick):
+    left, right, down = TYPING[tick % len(TYPING)]
+    hands = pixels("o", *[(14, c + i) for c in (left, right) for i in (0, 1)])
+    return hands + pixels("o", (15, down), (15, down + 1)) + pixels("c", (16, down), (16, down + 1))
+
+
+def paint(grid, cells):
+    for r, c, color in cells:
+        grid[r][c] = color
+
+
 def sprite(state, tick):
     """Return the sprite as text rows, two pixels per character cell."""
     flash = tick // 2 % 2
     face = {
         "idle": EYES_SHUT,
-        "working": EYES_ROLL[tick // 3 % 4] + CHATTER[flash] + pixels("y", *BULB),
+        "working": EYES_DOWN[tick // 6 % 2] + (pixels("y", *BULB) if flash else []),
         "done": EYES_HAPPY + GRIN + ARMS_UP + pixels("g", *BULB),
         "blocked": EYES_TINY + ZIGZAG + ARMS_UP + (pixels("r", *BULB) if flash else []),
     }[state]
-    grid = [list(row) for row in BODY]
-    for r, c, color in face:
-        grid[r][c] = color
-    period = {"idle": 8, "working": 4, "done": 1, "blocked": 2}[state]
-    blank = [["."] * len(BODY[0])]
-    grid = blank * 2 + grid if tick // period % 2 else blank + grid + blank
+    robot = [list(row) for row in BODY]
+    paint(robot, face)
+    period = {"idle": 8, "done": 1, "blocked": 2}.get(state)
+    raised = period and tick // period % 2
+    blank = ["."] * len(BODY[0])
+    grid = robot if raised else [blank] + robot[:-1]
+    grid += [list(row) for row in KEYBOARD]
+    paint(grid, {"idle": HANDS_REST, "working": typing(tick)}.get(state, []))
 
     rows = []
     for top, bottom in zip(grid[::2], grid[1::2]):
