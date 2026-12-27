@@ -10,34 +10,55 @@ import time
 PLUGIN_ID = "slopie"
 PANE_COLS = 28
 
-FACES = {"idle": "(-ᴗ-) zz", "working": "(•_•)", "done": "(^ᴗ^)", "blocked": "(°o°)!"}
+FACES = {"idle": "[-_-] zz", "working": "[O_o]", "done": "[^o^]", "blocked": "[O_O]!"}
 SOUNDS = {"done": "done", "blocked": "request"}
 
 COLORS = {
-    "g": (134, 197, 118), "o": (98, 74, 140), "b": (190, 160, 235), "h": (225, 208, 250),
-    "p": (247, 160, 190), "e": (45, 32, 70), "w": (255, 255, 255),
+    "d": (62, 72, 98), "m": (142, 160, 188), "h": (205, 218, 235), "w": (245, 248, 255),
+    "e": (28, 30, 48), "c": (90, 215, 225), "o": (245, 150, 70),
+    "y": (255, 215, 90), "g": (120, 225, 120), "r": (250, 85, 95),
 }
 BODY = """
-.......gg.gg....
-........ggg.....
-.....oooogoo....
-...oobbbbbbboo..
-..obhhbbbbbbbbo.
-..obhbbbbbbbbbo.
-.obbbbbbbbbbbbbo
-.obbbbbbbbbbbbbo
-.obppbbbbbbbppbo
-.obbbbbbbbbbbbbo
-..obbbbbbbbbbbo.
-...ooooooooooo..
+...........dd...
+...........dd...
+..........d.....
+.........d......
+..dddddddddddd..
+..dhhmmmmmmmmd..
+..dhwwwwmmmmmd..
+.odmwwwwmmwwmdo.
+.odmwwwwmmwwmdo.
+..dmwwwwmmmmmd..
+..dmmmmmmmmmmd..
+..dmmeeeeeemmd..
+..dddddddddddd..
+....o.dccd.o....
+...oo.dmmd.oo...
+.....dd..dd.....
 """.split()
-# Pixels drawn over BODY: (row, column, color)
-EYES_OPEN = [(r, c, "e") for r in (6, 7) for c in (5, 10)]
-EYES_SHUT = [(7, c, "e") for c in (4, 5, 10, 11)]
-EYES_HAPPY = [(6, 5, "e"), (7, 4, "e"), (7, 6, "e"), (6, 10, "e"), (7, 9, "e"), (7, 11, "e")]
-EYES_WIDE = EYES_OPEN + [(r, c, "w") for r in (6, 7) for c in (4, 11)]
-SMILE = [(8, 7, "e"), (8, 8, "e")]
-MOUTH_OPEN = [(r, c, "e") for r in (8, 9) for c in (7, 8)]
+
+
+def pixels(color, *cells):
+    return [(r, c, color) for r, c in cells]
+
+
+# Pixels drawn over BODY: (row, column, color). One eye is bigger than the other.
+BULB = [(0, 11), (0, 12), (1, 11), (1, 12)]
+LIDS = pixels("m", *[(r, c) for r in range(6, 10) for c in range(4, 8)],
+              (7, 10), (7, 11), (8, 10), (8, 11))
+EYES_SHUT = LIDS + pixels("e", (8, 4), (8, 5), (8, 6), (8, 7), (8, 10), (8, 11))
+EYES_HAPPY = LIDS + pixels("e", (8, 4), (7, 5), (7, 6), (8, 7), (8, 9), (7, 10), (7, 11), (8, 12))
+EYES_TINY = pixels("e", (7, 5), (8, 10))
+# Pupils roll around while working, each eye its own way.
+EYES_ROLL = [
+    pixels("e", *[(r + dr, c + dc) for dr in (0, 1) for dc in (0, 1)], small)
+    for (r, c), small in (((6, 4), (8, 11)), ((6, 6), (8, 10)), ((8, 6), (7, 10)), ((8, 4), (7, 11)))
+]
+GRIN = pixels("w", *[(11, c) for c in range(5, 11)]) + pixels("e", *[(10, c) for c in (4, 11)])
+CHATTER = [pixels("c", *[(11, c) for c in range(5 + i, 11, 2)]) for i in (0, 1)]
+ZIGZAG = pixels("m", (11, 6), (11, 8), (11, 10)) + pixels("e", (10, 6), (10, 8), (10, 10))
+ARMS_UP = (pixels(".", (13, 4), (14, 3), (14, 4), (13, 11), (14, 11), (14, 12))
+           + pixels("o", (13, 3), (12, 1), (13, 2), (13, 12), (13, 13), (12, 14)))
 
 
 def call(method, **params):
@@ -131,12 +152,12 @@ def toggle():
 
 def sprite(state, tick):
     """Return the sprite as text rows, two pixels per character cell."""
-    blink = tick % 16 == 0
+    flash = tick // 2 % 2
     face = {
-        "idle": EYES_SHUT + SMILE,
-        "working": (EYES_SHUT if blink else EYES_OPEN) + SMILE,
-        "done": EYES_HAPPY + MOUTH_OPEN,
-        "blocked": EYES_WIDE + MOUTH_OPEN,
+        "idle": EYES_SHUT,
+        "working": EYES_ROLL[tick // 3 % 4] + CHATTER[flash] + pixels("y", *BULB),
+        "done": EYES_HAPPY + GRIN + ARMS_UP + pixels("g", *BULB),
+        "blocked": EYES_TINY + ZIGZAG + ARMS_UP + (pixels("r", *BULB) if flash else []),
     }[state]
     grid = [list(row) for row in BODY]
     for r, c, color in face:
@@ -164,7 +185,7 @@ def sprite(state, tick):
 def frame(agents, tick, cols, rows):
     state = mood(agents)
     lines = []
-    if cols >= len(BODY[0]) and rows >= 9:
+    if cols >= len(BODY[0]) and rows >= 11:
         pad = " " * ((cols - len(BODY[0])) // 2)
         lines = [pad + row for row in sprite(state, tick)]
     lines.append((summary(agents) or "all quiet")[:cols].center(cols))

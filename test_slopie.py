@@ -24,7 +24,7 @@ class SlopieTest(unittest.TestCase):
 
     def test_frame_fits_any_pane(self):
         agents = [agent("blocked", i, "a-long-project-name") for i in range(20)]
-        for cols, rows in ((28, 40), (16, 9), (10, 5), (1, 1)):
+        for cols, rows in ((28, 40), (16, 11), (10, 5), (1, 1)):
             for tick in range(20):
                 text = re.sub(r"\x1b\[[?0-9;]*[A-Za-z]", "", slopie.frame(agents, tick, cols, rows))
                 lines = text.split("\r\n")
